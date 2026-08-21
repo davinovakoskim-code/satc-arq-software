@@ -1,0 +1,276 @@
+ATIVIDADE - PADRÃO SINGLETON
+
+EXERCÍCIO 1: APLICAÇÕES
+
+1. Configurações da aplicação
+
+Faz sentido usar Singleton. Como as configurações são as mesmas para todo o sistema, não é necessário criar várias instâncias. Assim, todos os módulos acessam as mesmas informações.
+
+2. Gerenciamento de conexões HTTP
+
+Não faz sentido usar Singleton. Algumas partes do sistema podem precisar de configurações diferentes, como tempo de espera e autenticação. Usar uma única instância dificultaria essas diferenças.
+
+3. Logger central
+
+Faz sentido usar Singleton. O logger pode ser compartilhado por todas as classes da aplicação, mantendo os registros centralizados e seguindo as mesmas configurações.
+
+4. Usuário autenticado
+
+Não faz sentido usar Singleton. Cada usuário precisa ter seus próprios dados e sua própria sessão. Se existisse apenas uma instância, as informações dos usuários poderiam se misturar.
+
+5. Cache em memória
+
+Faz sentido usar Singleton. Um cache compartilhado permite que os serviços acessem os mesmos dados, evitando consultas repetidas ao banco. Entretanto, é necessário tomar cuidado quando vários acessos acontecerem ao mesmo tempo.
+
+
+EXERCÍCIO 2: ANALOGIA
+
+Uma analogia para Singleton é o quadro de avisos de uma escola.
+
+A escola possui um quadro principal onde são colocados avisos sobre provas, eventos e reuniões. Alunos, professores e funcionários consultam esse mesmo quadro.
+
+Ele representa uma instância única porque existe um único quadro central. Também representa um ponto global de acesso porque qualquer pessoa da escola pode consultar os mesmos avisos.
+
+A limitação é que, na vida real, uma escola pode ter vários quadros, enquanto o Singleton procura garantir que exista apenas uma instância.
+
+
+EXERCÍCIO 3: ANTI-PATTERN
+
+1. Por que isso é um problema?
+
+Porque cada usuário deveria ter seu próprio carrinho. Com Singleton, todos acabam compartilhando a mesma lista de produtos.
+
+2. Quais problemas podem acontecer?
+
+Um usuário pode encontrar produtos de outra pessoa no próprio carrinho. Também pode remover itens de outro cliente ou finalizar uma compra com produtos que não escolheu.
+
+Além disso, vários acessos ao mesmo tempo podem causar problemas na lista de itens, pois ela não está preparada para acessos simultâneos. O próprio método getInstancia() também pode criar mais de uma instância se duas threads entrarem nele ao mesmo tempo.
+
+3. Qual seria uma alternativa?
+
+Criar um carrinho separado para cada usuário:
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class CarrinhoDeCompras {
+
+    private List<Item> itens = new ArrayList<>();
+
+    public void adicionarItem(Item item) {
+        itens.add(item);
+    }
+
+    public List<Item> getItens() {
+        return new ArrayList<>(itens);
+    }
+}
+
+Dessa forma, cada usuário recebe sua própria instância:
+
+CarrinhoDeCompras carrinhoUsuario1 = new CarrinhoDeCompras();
+CarrinhoDeCompras carrinhoUsuario2 = new CarrinhoDeCompras();
+
+Em um sistema web, esse carrinho poderia ficar associado à sessão ou à conta do usuário.
+
+
+EXERCÍCIO 4: EXEMPLO REAL
+
+1. Quais funcionalidades estão implementadas?
+
+O programa recebe textos pela rede e conta quantas vezes cada palavra aparece.
+
+Ele também ignora algumas palavras, registra quantas foram descartadas e salva os resultados em um arquivo. Além disso, utiliza checkpoints para recuperar o processamento caso ocorra alguma falha.
+
+2. Quais classes podem ser consideradas Singletons?
+
+JavaWordExcludeList: mantém uma lista compartilhada de palavras que devem ser ignoradas.
+
+JavaDroppedWordsCounter: mantém um contador compartilhado das palavras descartadas.
+
+As duas utilizam um atributo static chamado instance e um método getInstance() para garantir que o objeto gerenciado seja criado apenas uma vez.
+
+3. As soluções são thread-safe?
+
+Sim. A criação das instâncias é protegida pelo uso de synchronized e volatile.
+
+O synchronized impede que duas threads criem a instância ao mesmo tempo. O volatile garante que as outras threads enxerguem corretamente a instância criada.
+
+4. Por que existem duas verificações de if (instance == null)?
+
+A primeira verificação evita entrar no bloco sincronizado quando a instância já foi criada.
+
+A segunda garante que outra thread não tenha criado a instância enquanto a primeira aguardava para entrar no bloco.
+
+Essa técnica se chama double-checked locking. Ela não representa desperdício, pois ajuda a garantir segurança e evita sincronizações desnecessárias.
+
+Referência:
+https://github.com/apache/spark/blob/2572d806923a9cb5f2094a822d4fba9df979685b/examples/src/main/java/org/apache/spark/examples/streaming/JavaRecoverableNetworkWordCount.java
+
+
+EXERCÍCIO 5: IMPLEMENTAÇÃO
+
+CentralDeAlertas.java
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class CentralDeAlertas {
+
+    private static final CentralDeAlertas instancia =
+            new CentralDeAlertas();
+
+    private final List<String> mensagens = new ArrayList<>();
+
+    private CentralDeAlertas() {
+    }
+
+    public static CentralDeAlertas getInstancia() {
+        return instancia;
+    }
+
+    public synchronized void enviarAlerta(String orgao, String mensagem) {
+        mensagens.add(orgao + ": " + mensagem);
+    }
+
+    public synchronized List<String> getAlertas() {
+        return new ArrayList<>(mensagens);
+    }
+}
+
+
+Policia.java
+
+public class Policia {
+
+    private CentralDeAlertas central =
+            CentralDeAlertas.getInstancia();
+
+    public void enviarAlerta(String mensagem) {
+        central.enviarAlerta("Polícia", mensagem);
+    }
+
+    public void listarAlertas() {
+        System.out.println("\nAlertas vistos pela Polícia:");
+
+        for (String alerta : central.getAlertas()) {
+            System.out.println(alerta);
+        }
+    }
+}
+
+
+Bombeiros.java
+
+public class Bombeiros {
+
+    private CentralDeAlertas central =
+            CentralDeAlertas.getInstancia();
+
+    public void enviarAlerta(String mensagem) {
+        central.enviarAlerta("Bombeiros", mensagem);
+    }
+
+    public void listarAlertas() {
+        System.out.println("\nAlertas vistos pelos Bombeiros:");
+
+        for (String alerta : central.getAlertas()) {
+            System.out.println(alerta);
+        }
+    }
+}
+
+
+Samu.java
+
+public class Samu {
+
+    private CentralDeAlertas central =
+            CentralDeAlertas.getInstancia();
+
+    public void enviarAlerta(String mensagem) {
+        central.enviarAlerta("SAMU", mensagem);
+    }
+
+    public void listarAlertas() {
+        System.out.println("\nAlertas vistos pelo SAMU:");
+
+        for (String alerta : central.getAlertas()) {
+            System.out.println(alerta);
+        }
+    }
+}
+
+
+Main.java
+
+public class Main {
+
+    public static void main(String[] args) {
+
+        Policia policia = new Policia();
+        Bombeiros bombeiros = new Bombeiros();
+        Samu samu = new Samu();
+
+        policia.enviarAlerta("Assalto no centro da cidade.");
+        bombeiros.enviarAlerta("Incêndio em uma residência.");
+        samu.enviarAlerta("Acidente com vítimas.");
+
+        policia.listarAlertas();
+        bombeiros.listarAlertas();
+        samu.listarAlertas();
+
+        CentralDeAlertas central1 = CentralDeAlertas.getInstancia();
+        CentralDeAlertas central2 = CentralDeAlertas.getInstancia();
+
+        System.out.println("\nHash da primeira central: "
+                + central1.hashCode());
+
+        System.out.println("Hash da segunda central: "
+                + central2.hashCode());
+
+        System.out.println("É o mesmo objeto? "
+                + (central1 == central2));
+    }
+}
+
+
+README.md
+
+# Central de Alertas
+
+Este projeto mostra um exemplo do padrão Singleton em Java.
+
+A ideia é que a Polícia, os Bombeiros e o SAMU utilizem a mesma central para registrar e consultar alertas.
+
+## Por que utilizar Singleton?
+
+Porque todos os órgãos precisam acessar o mesmo histórico de alertas.
+
+Quando a Polícia registra uma ocorrência, por exemplo, os Bombeiros e o SAMU também conseguem visualizar essa informação.
+
+## O que aconteceria se existisse uma central para cada órgão?
+
+Cada órgão teria um histórico separado.
+
+Isso poderia dificultar a comunicação, porque um alerta registrado pela Polícia não apareceria para os Bombeiros ou para o SAMU.
+
+## A implementação é thread-safe?
+
+Sim.
+
+A instância é criada em um atributo static final, o que garante sua inicialização segura.
+
+Os métodos enviarAlerta e getAlertas utilizam synchronized para evitar problemas quando várias threads acessarem a lista ao mesmo tempo.
+
+Além disso, getAlertas devolve uma cópia da lista, protegendo o histórico original.
+
+## Como executar
+
+Para compilar:
+
+javac *.java
+
+Para executar:
+
+java Main
